@@ -243,6 +243,7 @@ export async function prepareRunTickets({
     }
     const heldFailedRelease =
       batching &&
+      issue.state !== "closed" &&
       !activeBatch?.inputs.some((input) => input.number === number) &&
       (!appliedTransition || !terminal(appliedTransition.decision)) &&
       ticket?.transitions.findLast(
