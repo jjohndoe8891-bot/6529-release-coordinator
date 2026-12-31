@@ -493,13 +493,33 @@ test("storage is separate for profiles/inboxes and refuses symlinks without over
   }
   assert.equal(new Set(paths).size, 3);
   const victim = path.join(root, "do-not-touch");
-  await writeFile(victim, "original");
+  await writeFile(victim, "original", { mode: 0o600 });
   const resume = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
   await symlink(victim, path.join(path.dirname(paths[0]), `${resume}.jsonl`));
   assert.throws(() =>
     createRunLog({ root, profile: sandboxProfile, resume, stderr: () => {} })
   );
   assert.equal(await readFile(victim, "utf8"), "original");
+});
+
+test("resume refuses a dangling symlink without creating its target", async (t) => {
+  const f = await logger(t);
+  f.log.close();
+  const target = path.join(f.root, "must-not-appear");
+  const resume = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  await symlink(
+    target,
+    path.join(path.dirname(f.log.snapshot().file), `${resume}.jsonl`)
+  );
+  assert.throws(() =>
+    createRunLog({
+      root: f.root,
+      profile: sandboxProfile,
+      resume,
+      stderr: () => {}
+    })
+  );
+  await assert.rejects(stat(target), { code: "ENOENT" });
 });
 
 test("resume preserves a crash-truncated line and keeps new events separate", async (t) => {
