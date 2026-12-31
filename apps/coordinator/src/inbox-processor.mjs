@@ -453,7 +453,10 @@ export async function processInbox({
         stale,
         currentPolicy
       );
-      const freshPlans = await refreshedPreparationPlans(preparedTickets, {
+      const pool = preparedTickets.filter((item) =>
+        stale.inputs.some(({ number }) => number === item.number)
+      );
+      const freshPlans = await refreshedPreparationPlans(pool, {
         api,
         inspect,
         get,
