@@ -304,7 +304,11 @@ export async function prepareRunTickets({
     const savedBatchInput = activeBatch?.inputs.find(
       (value) => value.number === number
     )?.input;
-    if (!recordedTerminal && activeBatch) {
+    if (
+      !recordedTerminal &&
+      activeBatch &&
+      (savedBatchInput || run.reserved_tickets)
+    ) {
       observation = await loggedStep(
         {
           step: "ticket.readiness",

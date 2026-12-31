@@ -178,11 +178,27 @@ export async function coordinateInboxBatch({
     "batch-profile",
     "The saved batch policy belongs to a different profile."
   );
+  const outsideBatch = {
+    status: "waiting",
+    code: "batch-deferred",
+    message:
+      "This ticket was outside the saved batch. Reassess it in a later run."
+  };
   if (
     isReleaseBatchPolicy(active?.policy) &&
     active.status === "finished" &&
     !policyRefresh
   ) {
+    for (const item of items) {
+      if (
+        !run.reserved_tickets &&
+        item.decision &&
+        !terminal(item.decision) &&
+        !item.preservedDecision &&
+        !active.inputs.some((input) => input.number === item.number)
+      )
+        item.decision = batchDecision(item.decision, outsideBatch);
+    }
     if (
       active.selected.length &&
       active.stop?.status !== "stale" &&
@@ -416,6 +432,8 @@ export async function coordinateInboxBatch({
             message:
               "The oldest suitable tickets filled this run's ticket/PR limit. This complete ticket remains queued."
           };
+        } else if (active) {
+          result = outsideBatch;
         } else {
           selectedTarget ??= item.entry.request.target;
           selectedDatabase ??= item.entry.request.database_change;
