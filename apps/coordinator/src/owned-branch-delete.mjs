@@ -29,7 +29,7 @@ export async function deleteOwnedRemoteBranch({
   const env = {
     ...githubEnvironment(),
     GIT_CONFIG_NOSYSTEM: "1",
-    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_TERMINAL_PROMPT: "0"
   };
   try {
