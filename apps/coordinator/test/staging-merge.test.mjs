@@ -39,6 +39,7 @@ async function fixture(
     profile = "sandbox",
     conflict = false,
     alreadyPresent = false,
+    refuseMerge = false,
     conflictPaths = ["src/quote.test.txt"]
   } = {}
 ) {
@@ -328,6 +329,7 @@ async function fixture(
         data = pr;
       } else if (method === "PUT" && suffix === "/pulls/99/merge") {
         assert.equal(body.sha, owned);
+        if (refuseMerge) return response({ message: "Merge not allowed" }, 405);
         tip = pr.merge_commit_sha;
         pr = { ...pr, state: "closed", merged: true };
         data = { merged: true, sha: tip };
@@ -375,6 +377,21 @@ async function fixture(
       tip = foundation.commit;
     }
   };
+}
+
+for (const refused of [false, true]) {
+  test(`blocked review can pause ${refused ? "after a refused merge" : "before a merge request"}`, async (t) => {
+    const f = await fixture(t, { refuseMerge: refused });
+    if (refused) {
+      await assert.rejects(f.client.integrate(f.input), /refused|identity/u);
+      assert.ok(f.saves.some((record) => record.state === "merging"));
+      Object.assign(f.record, structuredClone(f.saves.at(-1)));
+    }
+    f.setGate((gate) => ({ ...gate, mergeStateStatus: "BLOCKED" }));
+    const result = await f.client.integrate(f.input);
+    assert.equal(result.status, "waiting-review");
+    assert.equal(f.record.state, "checking");
+  });
 }
 
 for (const profile of ["sandbox", "real"]) {

@@ -1371,7 +1371,7 @@ export function createReleaseGitHub({
         );
         record.state = "merging";
         await save();
-        await call(
+        const mergeResponse = await call(
           role,
           "PUT",
           `/pulls/${record.number}/merge`,
@@ -1388,6 +1388,20 @@ export function createReleaseGitHub({
           [200, 405, 409]
         );
         pr = (await call(role, "GET", `/pulls/${record.number}`)).data;
+        // A refusal settles this request, not an earlier uncertain merge.
+        if (
+          mergeResponse.status === 405 &&
+          startingState !== "merging" &&
+          pr?.merged === false
+        ) {
+          verifyPull(pr, record, candidate);
+          record.state = "checking";
+          await save();
+          throw new ServiceError(
+            "release-review",
+            "GitHub refused the merge; resume to recheck the integration PR."
+          );
+        }
         verifyPull(pr, record, candidate, { allowMerged: true });
       }
       serviceAssert(
