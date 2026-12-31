@@ -147,6 +147,8 @@ export function githubEnvironment(base = process.env) {
     "GITHUB_TOKEN",
     "GH_CONFIG_DIR",
     "XDG_CONFIG_HOME",
+    "APPDATA",
+    "LOCALAPPDATA",
     "SSL_CERT_FILE",
     "SSL_CERT_DIR"
   ]) {

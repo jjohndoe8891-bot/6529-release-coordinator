@@ -139,7 +139,13 @@ export async function checkPackage() {
       [npm, "ci", "--offline", "--ignore-scripts", "--no-audit", "--no-fund"],
       consumer
     );
-    const bin = path.join(consumer, "node_modules/.bin/6529-release-request");
+    // On Windows npm's extensionless .bin entry is a shell script.
+    const bin = path.join(
+      consumer,
+      "node_modules",
+      packageName,
+      manifest.bin["6529-release-request"]
+    );
     assert.equal(run([bin, "--version"], consumer), manifest.version);
     assert.match(run([bin, "--help"], consumer), /Usage:/u);
     assert.ok(JSON.parse(run([bin, "template"], consumer)).release_parts);
