@@ -1369,6 +1369,65 @@ for (const environment of ["staging", "prod"]) {
   });
 }
 
+for (const changed of [false, true]) {
+  test(`filtered staging merge dispatches once on resume (tree changed: ${changed})`, async () => {
+    const operation = makeProfileReleaseOperation({
+      profile: "real",
+      release_id: "55555555-5555-4555-8555-555555555555",
+      operation_id: "66666666-6666-4666-8666-666666666666",
+      operation: "deploy",
+      environment: "staging",
+      role: "frontend",
+      unit: "frontend",
+      backend_commit: commits.backend,
+      frontend_commit: commits.frontend
+    });
+    // Neither an unchanged tree nor an ops-only diff generates a push run.
+    const harness = directHarness(
+      {
+        kind: "frontend",
+        role: "frontend",
+        buildRole: "frontend",
+        environment: "staging",
+        sourceCommit: commits.frontend,
+        ref: "1a-staging",
+        event: "workflow_dispatch",
+        workflow: "deploy-staging.yml",
+        workflowId: savedRuntime.frontend.workflows.stagingDeploy.workflow_id,
+        title: null,
+        unit: null,
+        jobs: ["Build exact staging artifact", "Deploy exact staging artifact"]
+      },
+      operation,
+      { profile: realProfile, returnRunDetails: true }
+    );
+    const tree = (changed ? "c" : "a").repeat(40);
+    const outcomes = [];
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await harness.client.run({
+          record: harness.record,
+          actor,
+          runtime: savedRuntime,
+          operations: {
+            "staging:integrate:frontend": {
+              base: "b".repeat(40),
+              result: { status: "passed", kind: "merge", tree }
+            }
+          },
+          steps: [harness.record.step],
+          save: async () => {}
+        });
+        outcomes.push(result.status);
+      } catch (error) {
+        outcomes.push(error.message);
+      }
+    }
+    const posts = harness.calls.filter((call) => call.method === "POST");
+    assert.deepEqual([...outcomes, posts.length], ["passed", "passed", 1]);
+  });
+}
+
 test("a tree-identical staging merge dispatches and verifies a fresh real frontend deploy", async () => {
   const operation = makeProfileReleaseOperation({
     profile: "real",
