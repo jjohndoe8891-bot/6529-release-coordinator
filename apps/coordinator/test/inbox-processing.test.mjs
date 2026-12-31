@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture } from "./processing-fixture.mjs";
 import { processInbox } from "../src/inbox-processor.mjs";
-import { createJournal, validateJournal } from "../src/inbox-journal.mjs";
+import {
+  createJournal,
+  inboxWorkflow,
+  validateJournal
+} from "../src/inbox-journal.mjs";
+import { cleanupInbox } from "../src/inbox-cleanup.mjs";
+import { createInboxSelection } from "../src/inbox-selection.mjs";
 import {
   saveOrganizedReleaseRequestIssue,
   statusComment
@@ -195,6 +201,79 @@ test("processing legacy intake preserves receipt and unrelated labels; waiting s
   assert.equal(f.state().tickets[1].transitions.length, 1);
   assert.equal(f.state().lock, null);
 });
+
+for (const failures of [0, 1, 2]) {
+  test(`one intake comment after cleanup with ${failures} failed reads`, async () => {
+    const f = fixture();
+    const journal = createJournal(f.api, f.profile, {
+      workflow: inboxWorkflow
+    });
+    const { state, run } = await journal.acquire(
+      await f.identity(),
+      undefined,
+      {
+        selection: createInboxSelection("inbox"),
+        close_test: false,
+        workflow: inboxWorkflow,
+        cleanup: true
+      }
+    );
+    await journal.release(state, run);
+    f.issues.length = 0;
+    const saved = await saveOrganizedReleaseRequestIssue(intake(f));
+    f.result.inbox_presentation = saved.presentation;
+    let failed = 0;
+    const options = { ...f, selectionMode: "inbox" };
+    await cleanupInbox({
+      ...options,
+      get: async (path) => {
+        if (path.endsWith("/actions/jobs/789/logs") && failed < failures) {
+          failed++;
+          throw new Error("503");
+        }
+        return f.get(path);
+      }
+    });
+    assert.equal(failed, failures);
+    await cleanupInbox(options);
+    assert.equal(f.comments.length, 1);
+    assert.equal(
+      f.state().tickets[1].comment.id,
+      saved.presentation.comment_id
+    );
+  });
+}
+
+for (const unavailable of [false, true]) {
+  test(`one intake comment after a transient receipt error: ${unavailable}`, async () => {
+    const f = fixture();
+    f.issues.length = 0;
+    const saved = await saveOrganizedReleaseRequestIssue(intake(f));
+    f.result.inbox_presentation = saved.presentation;
+    let reads = 0;
+    await processInbox({
+      ...f,
+      selectionMode: "inbox",
+      get: async (path) => {
+        if (
+          path.endsWith("/actions/jobs/789/logs") &&
+          ++reads === 2 &&
+          unavailable
+        )
+          throw new Error("503");
+        return f.get(path);
+      }
+    });
+    assert.equal(reads, 2);
+    await processInbox({ ...f, selectionMode: "inbox" });
+    assert.equal(f.comments.length, 1);
+    assert.equal(
+      f.state().tickets[1].comment.id,
+      saved.presentation.comment_id
+    );
+    assert.doesNotMatch(f.comments[0].body, /Status:\*\* received/);
+  });
+}
 
 test("processor adopts only the exact comment identity proven by the intake workflow", async () => {
   const f = fixture();
