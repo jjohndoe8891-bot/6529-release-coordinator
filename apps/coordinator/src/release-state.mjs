@@ -227,7 +227,22 @@ export function validateReleaseExecution(execution, batch) {
         "release-recovery",
         "This unfinished release predates unique integration commits and needs manual recovery."
       );
+    // A local staging conflict precedes creation of any integration object.
+    const unpublishedConflict =
+      execution.status === "recovering" &&
+      execution.recovery?.plan.failed_step === stepId &&
+      record.step.environment === "staging" &&
+      record.state === "completed" &&
+      record.result?.status === "failed" &&
+      record.result.kind === "merge-conflict" &&
+      record.result.commit === null &&
+      record.result.url === null &&
+      Array.isArray(record.result.conflicts) &&
+      record.result.conflicts.length > 0 &&
+      !record.branch &&
+      !record.number;
     const needsCreatedIntegrationCommit =
+      !unpublishedConflict &&
       [
         "running",
         "awaiting-review",
