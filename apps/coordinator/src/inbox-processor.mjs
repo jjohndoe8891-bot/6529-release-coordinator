@@ -490,6 +490,8 @@ export async function processInbox({
           ? "reprepare unchanged tickets with reviewed PR workflow policy; preserve old checks and budgets"
           : "reprepare unchanged tickets on current main; preserve old checks and budgets"
       );
+      // Only the final preparation contributes skipped-ticket report rows.
+      results.length = 0;
       runEvent({
         step: "batch.refresh",
         outcome: "succeeded",
