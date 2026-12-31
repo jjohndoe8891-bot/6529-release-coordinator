@@ -551,11 +551,27 @@ export async function coordinateInboxBatch({
   // The first identity is saved before its first attempt. Resuming that narrow
   // gap may have no record yet. A referenced but missing archive throws in
   // loadBatch; it must never be treated as a new attempt.
-  serviceAssert(
-    !changed || original,
-    "batch-state",
-    "Interrupted batch has no saved selection to reconcile."
-  );
+  if (changed && !original) {
+    // No search or attempt was saved. End this pass without substituting a
+    // different selection for the one the operator resumed.
+    const stop = {
+      status: "stale",
+      kind: "evidence",
+      message:
+        "Inputs changed before the first search was saved. Start a new inbox run to reassess these tickets."
+    };
+    for (const item of suitable)
+      item.decision = batchDecision(item.decision, {
+        ...stop,
+        code: "batch-deferred"
+      });
+    return {
+      status: "no-candidate",
+      selected: [],
+      stop,
+      release_authorized: false
+    };
+  }
   const inputsChanged = original
     ? serviceHash(original.inputs) !== serviceHash(inputs)
     : changed;

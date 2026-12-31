@@ -414,7 +414,7 @@ export async function processInbox({
         });
       }
       if (batchResult?.stop?.status !== "stale" || batchResult.release) break;
-      const stale = state.batches[run.batch_fingerprint];
+      const stale = state.batches?.[run.batch_fingerprint];
       if (
         !stale ||
         stale.execution ||
