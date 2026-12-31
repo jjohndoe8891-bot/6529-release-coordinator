@@ -152,8 +152,13 @@ export function inspectServiceGraph(request, services) {
         edges.push([`${part.id}/${edge.before}`, `${part.id}/${edge.after}`]);
     }
   }
+  const parts = new Map(request.release_parts.map((part) => [part.id, part]));
   for (const part of request.release_parts) {
-    for (const dependency of part.depends_on) {
+    // Walk through monitoring-only parts without inventing service nodes.
+    const dependencies = new Set(part.depends_on);
+    for (const dependency of dependencies) {
+      if (nodesByPart.get(dependency)?.length === 0)
+        for (const id of parts.get(dependency).depends_on) dependencies.add(id);
       for (const before of nodesByPart.get(dependency) ?? []) {
         for (const after of nodesByPart.get(part.id))
           edges.push([before, after]);
