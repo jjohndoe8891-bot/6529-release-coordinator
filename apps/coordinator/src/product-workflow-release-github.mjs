@@ -726,7 +726,19 @@ export function createProductWorkflowReleaseGitHub({
           list.total_count === list.jobs?.length &&
           (!expected.exact || list.total_count === expected.required.length) &&
           expected.required.every((name) =>
-            list.jobs.some((job) => job.name === name)
+            list.jobs.some(
+              (job) =>
+                job.name === name ||
+                // A skipped reusable workflow has no child job to name.
+                (runtime.profile === "real" &&
+                  descriptor.kind === "frontend" &&
+                  descriptor.environment === "prod" &&
+                  run.conclusion === "failure" &&
+                  job.status === "completed" &&
+                  job.conclusion === "skipped" &&
+                  name.includes(" / ") &&
+                  job.name === name.split(" / ")[0])
+            )
           ) &&
           list.jobs.every(
             (job) =>
