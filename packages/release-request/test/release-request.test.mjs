@@ -661,6 +661,50 @@ test("GitHub submission rejects success without a trusted inbox Issue", async ()
   assert.equal(result.inboxIssue, null);
 });
 
+for (const [watch, view] of [
+  [0, 0],
+  [1, 0],
+  [1, 1]
+]) {
+  test(`submission reports the evidence from the log (watch ${watch}, view ${view})`, async () => {
+    const request = validRequest();
+    const repo = "https://github.com/6529-Collections/6529-release-coordinator";
+    const result = await submitReleaseRequestToGitHub({
+      request,
+      runGh: async ([command, action]) => {
+        const reply = (exitCode, stdout = "") => ({
+          exitCode,
+          stdout,
+          stderr: ""
+        });
+        if (command === "auth") return reply(0);
+        if (command === "workflow")
+          return reply(0, `${repo}/actions/runs/12345`);
+        if (action === "watch") return reply(watch);
+        assert.equal(action, "view");
+        return reply(
+          view,
+          view
+            ? ""
+            : workflowMarker({
+                status: "submitted",
+                request_id: request.request_id,
+                inbox_issue_number: 42,
+                inbox_issue_url: `${repo}/issues/42`
+              })
+        );
+      }
+    });
+    if (view) {
+      assert.equal(result.ok, false);
+      assert.match(result.reason, /unknown/i);
+    } else {
+      assert.equal(result.ok, true, result.reason);
+      assert.equal(result.inboxIssue.number, 42);
+    }
+  });
+}
+
 test("a successful submit run saves GitHub proof locally", async (t) => {
   const projectDirectory = await temporaryProject(t);
   const runId = "77777777-7777-4777-8777-777777777777";

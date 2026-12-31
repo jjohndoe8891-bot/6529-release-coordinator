@@ -253,7 +253,7 @@ export async function submitReleaseRequestToGitHub({
       "github_result_missing",
       watched.exitCode === 0
         ? "The workflow finished, but its result could not be read."
-        : "The central workflow failed without a readable reason.",
+        : "Submission outcome unknown. Check the workflow run before retrying.",
       workflowRun
     );
   }
@@ -266,7 +266,8 @@ export async function submitReleaseRequestToGitHub({
     );
   }
 
-  if (watched.exitCode !== 0 || workflowResult.status !== "submitted") {
+  // A watch error does not undo a receipt in the completed run's log.
+  if (workflowResult.status !== "submitted") {
     const reason =
       workflowResult.reason || "The central workflow rejected the request.";
     const errors =
