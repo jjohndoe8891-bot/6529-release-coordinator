@@ -301,7 +301,12 @@ export async function processInbox({
       });
     }
     let preparedTickets;
-    const presented = new Set();
+    // A narrowed reservation means the other tickets were already settled.
+    const presented = new Set(
+      run.reserved_tickets
+        ? scanned.numbers.filter((n) => !run.reserved_tickets.includes(n))
+        : []
+    );
     for (;;) {
       signal?.throwIfAborted();
       preparedTickets = await prepareRunTickets({
