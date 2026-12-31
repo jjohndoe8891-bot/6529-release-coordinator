@@ -2624,6 +2624,74 @@ test("failed restoration stops without production and keeps the original failure
   assert.doesNotThrow(() => validateReleaseExecution(execution, batch));
 });
 
+for (const target of ["staging", "production"])
+  for (const restored of [true, false])
+    test(`the next ${target} release starts only from restored branches after a ${restored ? "completed" : "failed"} restoration`, async () => {
+      const h = harness(2);
+      h.samples.forEach((sample, index) => {
+        sample.entry.request.target = target;
+        h.f.issues[index].body = JSON.stringify(sample.entry.request);
+      });
+      const [firstIssue, laterIssue] = h.f.issues;
+      h.f.issues = [firstIssue];
+      h.options.loadInbox = async () => ({
+        requests: h.samples
+          .slice(0, h.f.issues.length)
+          .map((sample) => sample.entry)
+      });
+      const failedStep = target === "production" ? "prod:e2e" : "staging:e2e";
+      const calls = [];
+      const environment = client(calls, {
+        failStep: failedStep,
+        failRestore: !restored
+      });
+      h.options.release = (options) =>
+        executeRelease({ ...options, client: environment });
+      const before = await environment.environmentVersions("staging");
+
+      const first = await processInbox(h.options);
+      const failed = first.batch.release;
+      assert.deepEqual(first.batch.selected, [1]);
+      assert.equal(failed.status, "needs-human");
+      assert.equal(failed.operations[failedStep].result.status, "failed");
+      assert.equal(
+        failed.recovery.status,
+        restored ? "completed" : "needs-human"
+      );
+      assert.equal(h.f.issues[0].state, "open");
+      assert.ok(h.f.issues[0].labels.includes("reason:release-failed"));
+
+      // The same branches, with a later ticket whose own checks would pass.
+      h.f.issues = [firstIssue, laterIssue];
+      const passing = client(calls);
+      h.options.release = (options) =>
+        executeRelease({
+          ...options,
+          client: { ...environment, run: passing.run }
+        });
+      const callsBefore = calls.length;
+      const second = await processInbox(h.options).catch((error) => error);
+      const started = calls.length > callsBefore;
+      if (restored) {
+        assert.equal(started, true);
+        assert.deepEqual(second.batch.selected, [2]);
+        assert.equal(second.batch.release.status, "completed");
+        assert.equal(h.f.state().lock, null);
+        return;
+      }
+      assert.notDeepEqual(
+        await environment.environmentVersions("staging"),
+        before
+      );
+      assert.equal(
+        started,
+        false,
+        "a later release started while the failed release was not restored"
+      );
+      assert.match(second.message, /Inbox is locked by run/u);
+      assert.ok(h.f.state().lock);
+    });
+
 test("a moved staging ref cannot be recorded as restored", async () => {
   const batch = await selectedBatch();
   for (const input of batch.inputs) input.target = "production";
