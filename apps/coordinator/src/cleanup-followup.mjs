@@ -371,8 +371,11 @@ export async function inspectCleanupFollowup(
       )
     );
     requireProof(
-      backend &&
-        backend.head_sha === before[environment].backend &&
+      backend,
+      `${label}: no backend deployment found in the delivery history window. Verify the current backend deployment manually.`
+    );
+    requireProof(
+      backend.head_sha === before[environment].backend &&
         backend.status === "completed" &&
         backend.conclusion === "success" &&
         time(backend.updated_at) <= time(deployed.created_at),
