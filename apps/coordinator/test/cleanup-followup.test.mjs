@@ -562,6 +562,28 @@ test("rerun and trigger identity changes after listing invalidate the candidate 
   }
 });
 
+for (const date of ["2026-09-29", "2026-09-27"]) {
+  test(`frontend follow-up with matching backend deployed ${date}`, async () => {
+    const f = fixture();
+    const read = f.github.runs;
+    for (const run of f.lists.get("backend:deploy")) {
+      run.created_at = `${date}T00:00:00Z`;
+      run.updated_at = `${date}T00:10:00Z`;
+    }
+    f.github.runs = async (role, key, since) =>
+      (await read(role, key)).filter(
+        (run) => !since || Date.parse(run.created_at) >= Date.parse(since)
+      );
+    const result = await f.inspect();
+    const stage = result.checks.find((item) => item.id === "staging_followup");
+    if (date === "2026-09-29") assert.equal(result.status, "passed");
+    else {
+      assert.equal(result.status, "unknown");
+      assert.match(stage.message, /no backend deployment.*history window/i);
+    }
+  });
+}
+
 test("active runs created before the attempt prevent follow-up both initially and on the final reread", async () => {
   for (const timing of ["initial", "final"])
     for (const status of activeWorkflowRunStatuses) {
