@@ -3244,6 +3244,43 @@ test("a malformed resumed run scope fails with a controlled error", async () => 
   );
 });
 
+for (const role of ["backend", "frontend"]) {
+  test(`pre-publication staging conflict on ${role} survives every save`, async () => {
+    const batch = await selectedBatch();
+    const calls = [];
+    const adapter = client(calls);
+    const integrate = adapter.integrate;
+    adapter.integrate = async (args) => {
+      const { record, expectedBase, save } = args;
+      if (record.step.role !== role) return integrate(args);
+      record.target_branch = "1a-staging";
+      record.base = expectedBase;
+      await save();
+      return {
+        status: "failed",
+        kind: "merge-conflict",
+        commit: null,
+        url: null,
+        conflicts: ["shared.txt"],
+        message: "Staging conflict: shared.txt"
+      };
+    };
+    const result = await executeRelease({
+      batch,
+      client: adapter,
+      guard: async () => {},
+      save: async () => validateReleaseExecution(batch.execution, batch)
+    });
+    assert.equal(result.status, "needs-human");
+    const failed = result.operations[`staging:integrate:${role}`];
+    assert.deepEqual(failed.result.conflicts, ["shared.txt"]);
+    if (role === "frontend") {
+      assert.equal(result.recovery.status, "completed");
+      assert.equal(calls.at(-1), "verify:restored-staging");
+    } else assert.ok(!result.recovery);
+  });
+}
+
 test("a staging merge conflict reaches the log, final stop and ticket explanation without running later steps", async (t) => {
   const batch = await selectedBatch();
   const calls = [];
