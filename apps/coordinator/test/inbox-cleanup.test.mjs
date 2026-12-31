@@ -1,6 +1,40 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fixture } from "./processing-fixture.mjs";
+import { runCli } from "../src/cli.mjs";
+
+for (const profile of [realProfile, sandboxProfile]) {
+  for (const merged of [false, true]) {
+    test(`${profile.name}: assignment lookup after cleanup, merged: ${merged}`, async () => {
+      const f = fixture(profile);
+      await initialize(f);
+      f.eligible = [];
+      if (merged) f.pr.state = "MERGED";
+      await cleanupInbox({ ...f, selectionMode: "inbox" });
+      const body = f.comments[0].body;
+      assert.match(body, /GitHub did not assign/);
+      const real = fixture(realProfile);
+      real.issues.length = 0;
+      let text = "";
+      const code = await runCli(["--submitter", f.actor.login, "--json"], {
+        env: body.includes("RELEASE_COORDINATOR_PROFILE=sandbox")
+          ? { RELEASE_COORDINATOR_PROFILE: "sandbox" }
+          : {},
+        get: (path) =>
+          path.startsWith(`repos/${profile.inbox.full_name}/`)
+            ? f.get(path)
+            : real.get(path),
+        stdout: (value) => (text += value)
+      });
+      assert.equal(code, 0);
+      const found = JSON.parse(text).requests.map((row) => row.issue_number);
+      if (merged) {
+        assert.deepEqual(found, []);
+        assert.doesNotMatch(body, /and find #1/);
+      } else assert.deepEqual(found, [1]);
+    });
+  }
+}
 import { cleanupInbox, cleanupPolicyVersion } from "../src/inbox-cleanup.mjs";
 import { runInboxCleanupCli } from "../src/inbox-cleanup-cli.mjs";
 import {
