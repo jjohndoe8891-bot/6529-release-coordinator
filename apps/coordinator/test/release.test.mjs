@@ -2313,6 +2313,49 @@ for (const interrupted of [false, true]) {
   });
 }
 
+for (const blocked of [false, true]) {
+  test(`restoration saves a valid checkpoint when review is ${blocked ? "pending" : "clear"}`, async () => {
+    const batch = await selectedBatch();
+    const adapter = client([], { failE2e: true });
+    const restore = adapter.restore;
+    let checked = false;
+    adapter.restore = async (args) => {
+      const { record, expectedBase, restoreTo, save } = args;
+      record.restore_to = restoreTo;
+      record.restore_tree = "a".repeat(40);
+      record.base = expectedBase;
+      record.integration_version = 1;
+      record.integration_input = integrationCommitInput(record, {
+        commit: expectedBase,
+        tree: record.restore_tree
+      });
+      record.integration_commit = serviceHash(record.integration_input).slice(
+        0,
+        40
+      );
+      record.branch = `codex/release-${record.release_id}-staging-${record.step.role}-restore`;
+      record.number = 42;
+      record.url = "https://example.invalid/restore";
+      record.state = "checking";
+      await save();
+      checked = true;
+      if (blocked)
+        return { status: "waiting-review", kind: "review", url: record.url };
+      record.cleanup = "removed";
+      return restore(args);
+    };
+    const result = await executeRelease({
+      batch,
+      client: adapter,
+      guard: async () => {},
+      save: async () => validateReleaseExecution(batch.execution, batch)
+    });
+    assert.ok(checked);
+    if (blocked) assert.equal(result.status, "awaiting-review");
+    else assert.equal(result.recovery.status, "completed");
+  });
+}
+
 test("failed staging E2E restores staging and stops before prod", async () => {
   const batch = await selectedBatch();
   for (const input of batch.inputs) input.target = "production";
