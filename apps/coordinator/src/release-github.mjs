@@ -455,7 +455,17 @@ export function createReleaseGitHub({
           ? check.status !== "COMPLETED"
           : check.state === "PENDING"
       );
-      if (!pending) {
+      const calculating =
+        (observed.mergeable === "UNKNOWN" ||
+          observed.mergeStateStatus === "UNKNOWN") &&
+        observed.mergeable !== "CONFLICTING" &&
+        observed.mergeStateStatus !== "DIRTY" &&
+        gate.checks.every((check) =>
+          check.__typename === "CheckRun"
+            ? check.conclusion === "SUCCESS"
+            : check.state === "SUCCESS"
+        );
+      if (!pending && !calculating) {
         const passed = integrationPullPasses(observed, gate.checks);
         return {
           passed,
