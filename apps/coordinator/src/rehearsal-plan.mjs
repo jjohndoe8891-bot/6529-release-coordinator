@@ -126,7 +126,12 @@ export function normalizeMergePlan(manifest, profile) {
       isBranch(repo.destination.branch) && isSha(repo.destination.commit),
       "Destination needs a valid explicit branch and full commit."
     );
-    list(repo.pull_requests, 1, 10);
+    requireValue(
+      Array.isArray(repo.pull_requests) &&
+        repo.pull_requests.length >= 1 &&
+        repo.pull_requests.length <= 10,
+      "A merge plan requires 1 to 10 PRs per repository. Submit a corrected request within that limit; keep inseparable changes together."
+    );
     const numbers = new Set();
     for (const pr of repo.pull_requests) {
       object(pr, ["number", "branch", "commit"]);
