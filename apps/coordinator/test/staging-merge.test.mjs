@@ -13,6 +13,26 @@ import { runRehearsalProcess } from "../src/rehearsal-process.mjs";
 import { sandboxReleaseRuntime } from "../src/release-runtime-config.mjs";
 import { serviceHash } from "../src/service-contract.mjs";
 
+for (const pendingRead of [0, 1, 2]) {
+  test(`green checks keep the PR open until review (pending read ${pendingRead})`, async (t) => {
+    const f = await fixture(t);
+    let reads = 0;
+    f.setGate((gate) => {
+      reads++;
+      if (reads === pendingRead)
+        return { ...gate, mergeable: "UNKNOWN", mergeStateStatus: "UNKNOWN" };
+      if (reads === 1) return gate;
+      return { ...gate, mergeStateStatus: "BLOCKED" };
+    });
+    const result = await f.client.integrate(f.input);
+    assert.deepEqual(
+      [result.status, result.kind, f.calls.some((c) => c.method === "PATCH")],
+      ["waiting-review", "review", false]
+    );
+    assert.equal(f.record.state, "checking");
+  });
+}
+
 async function fixture(
   t,
   {
