@@ -326,7 +326,12 @@ export async function prepareRunTickets({
         activeBatch.selected?.includes(number) &&
         activeBatch.execution &&
         decision.status === "closed" &&
-        decision.reasons.every((reason) => reason.code === "already-merged")
+        decision.reasons.every(
+          (reason) =>
+            reason.code === "already-merged" ||
+            (reason.code === "outdated-commit" &&
+              activeBatch.execution.status !== "cancelled")
+        )
       ) {
         decision.status = "waiting";
         decision.reasons = [
@@ -334,7 +339,7 @@ export async function prepareRunTickets({
             code: "release-unverified",
             owner: "Coordinator",
             message:
-              "Original PRs entered main while this saved release remains active. Verify its own integration, deployments and E2E before completing the ticket.",
+              "Source PRs changed state or code during this saved release. Verify its own integration, deployments and E2E before completing the ticket.",
             action:
               "Continue the saved release and verify its recorded operations."
           }
