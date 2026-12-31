@@ -117,6 +117,16 @@ test("new intake creates readable scope, received status, verified assignment, a
     "target:staging"
   ]);
   assert.equal(issue.assignees[0].id, f.actor.id);
+  const { readFile } = await import("node:fs/promises");
+  const guide = await readFile(
+    new URL("../../../packages/release-request/README.md", import.meta.url),
+    "utf8"
+  );
+  assert.ok(guide.includes("`release-request`"));
+  assert.ok(
+    guide.includes("`status:received`"),
+    "Guide must describe the initialized status"
+  );
   assert.equal(f.comments.length, 1);
   assert.match(f.comments[0].body, /None currently required/);
   assert.equal(saved.presentation.comment_id, f.comments[0].id);
