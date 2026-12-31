@@ -380,7 +380,9 @@ export function statusComment({
     lines.push(
       "",
       "**Assignment:** GitHub did not assign the verified submitter. The accepted request is preserved.",
-      `Lookup: run \`npm run inbox:read -- --submitter ${submitter.login}\` and find #${number}.`
+      terminal(decision)
+        ? `Keep this Issue #${number} for reference. Closed tickets are not listed by \`inbox:read\`.`
+        : `Lookup: set \`RELEASE_COORDINATOR_PROFILE=${request?.profile ?? profile}\` in your environment, then run \`npm run inbox:read -- --submitter ${submitter.login}\` and find #${number}.`
     );
   lines.push(
     "",
