@@ -61,10 +61,12 @@ or poll GitHub itself. Frontend and backend do not need their own submission
 workflow files.
 
 The workflow validates the request again and saves one public GitHub Issue. The
-Issue title is `Release request <request-id>`. Its body contains the exact
-validated request, checksum, real GitHub actor, stable actor ID, workflow run,
-submission time, and accepted result. It starts with `release-request`,
-`pending`, and target labels. In this version,
+Issue is created as `Release request <request-id>` with `release-request`,
+`pending`, and target labels. Initialization gives it a readable title such as
+`Staging · backend PR #10 · api`, replaces `pending` with `status:received`,
+and adds component labels. Its body contains the exact validated request,
+checksum, real GitHub actor, stable actor ID, workflow run, submission time,
+and accepted result. In this version,
 `submitted` means GitHub validated and saved the request. It does not mean that
 anything was approved or deployed.
 
