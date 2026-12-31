@@ -3422,6 +3422,47 @@ test("a staging merge conflict reaches the log, final stop and ticket explanatio
   assert.doesNotThrow(() => validateReleaseExecution(batch.execution, batch));
 });
 
+for (const closed of [false, true]) {
+  test(`reconcile interrupted failure presentation with manual closure: ${closed}`, async () => {
+    const { f, options } = harness(1);
+    const adapter = client([]);
+    adapter.integrate = async () => ({
+      status: "failed",
+      kind: "merge-conflict",
+      commit: null,
+      url: null,
+      conflicts: ["src/example.txt"],
+      message: "Staging has merge conflicts: src/example.txt."
+    });
+    f.before = async ({ method, path }) => {
+      if (method === "POST" && path === "/issues/1/comments")
+        throw new Error("comment unavailable");
+    };
+    await assert.rejects(
+      processInbox({
+        ...options,
+        release: (input) => executeRelease({ ...input, client: adapter })
+      }),
+      /comment unavailable/
+    );
+    const { tickets, lock } = f.state();
+    const last = tickets[1].transitions.at(-1);
+    assert.equal(last.decision.batch.release.status, "needs-human");
+    assert.notEqual(last.id, tickets[1].applied);
+    f.before = async () => {};
+    if (closed) f.issues[0].state = "closed";
+    await processInbox({ ...options, resume: lock.run_id });
+    assert.ok(!f.state().lock);
+    const report = await processInbox(options);
+    assert.equal(
+      report.requests[0].status,
+      closed ? "unverified-closure" : "action-needed"
+    );
+    assert.equal(f.comments.length, closed ? 0 : 1);
+    assert.ok(!f.state().lock);
+  });
+}
+
 test("a terminal failed release is not adopted by the next unscoped run", async () => {
   let saves = 0;
   await assert.rejects(
