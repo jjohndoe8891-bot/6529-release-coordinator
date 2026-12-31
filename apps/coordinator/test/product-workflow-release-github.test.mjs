@@ -112,6 +112,7 @@ function directHarness(
     returnRunDetails = false,
     dispatchRunId,
     jobStatuses = [],
+    jobConclusions = [],
     runStatuses = [],
     missingRun = false,
     missingKnownRunAfter,
@@ -202,9 +203,10 @@ function directHarness(
           conclusion:
             status !== "completed"
               ? null
-              : conclusion === "failure" && index === 0
-                ? "failure"
-                : "success"
+              : (jobConclusions[index] ??
+                (conclusion === "failure" && index === 0
+                  ? "failure"
+                  : "success"))
         }))
       });
     }
@@ -1366,6 +1368,66 @@ for (const environment of ["staging", "prod"]) {
         );
       }
     }
+  });
+}
+
+for (const short of [false, true]) {
+  test(`production build failure is recognized (skipped caller names: ${short})`, async () => {
+    const operation = makeProfileReleaseOperation({
+      profile: "real",
+      release_id: "55555555-5555-4555-8555-555555555555",
+      operation_id: "66666666-6666-4666-8666-666666666666",
+      operation: "deploy",
+      environment: "prod",
+      role: "frontend",
+      unit: "frontend",
+      backend_commit: commits.backend,
+      frontend_commit: commits.frontend
+    });
+    const harness = directHarness(
+      {
+        kind: "frontend",
+        role: "frontend",
+        buildRole: "frontend",
+        environment: "prod",
+        sourceCommit: commits.frontend,
+        ref: "main",
+        event: "workflow_dispatch",
+        workflow: "build-upload-deploy-prod.yml",
+        workflowId: savedRuntime.frontend.workflows.prodDeploy.workflow_id,
+        title: `Production deploy ${commits.frontend}`,
+        unit: null,
+        jobs: [
+          "Verify expected source commit",
+          "Build exact production artifact / Build exact production artifact",
+          short
+            ? "Verify exact production artifact"
+            : "Verify exact production artifact / Verify exact production artifact",
+          "Notify production deployment outcome",
+          short
+            ? "Resolve production artifact metadata"
+            : "Resolve production artifact metadata / Resolve uploaded production artifact",
+          "Deploy verified production artifact",
+          "Record Sentry release"
+        ]
+      },
+      operation,
+      {
+        profile: realProfile,
+        returnRunDetails: true,
+        conclusion: "failure",
+        jobConclusions: [
+          "success",
+          "failure",
+          "skipped",
+          "success",
+          "skipped",
+          "skipped",
+          "skipped"
+        ]
+      }
+    );
+    assert.equal((await runDirectHarness(harness)).status, "failed");
   });
 }
 
