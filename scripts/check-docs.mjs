@@ -128,7 +128,7 @@ export function readAdapterEvidence(root) {
       "utf8"
     ),
     otherDocsFiles: filesBelow(docs).filter(
-      (name) => !name.startsWith("testing/")
+      (name) => path.posix.dirname(name) !== "testing"
     ),
     progress: readFileSync(path.join(root, "docs/progress.md"), "utf8"),
     testingFiles: readdirSync(path.join(docs, "testing"))
