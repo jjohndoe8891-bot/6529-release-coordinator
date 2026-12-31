@@ -308,7 +308,11 @@
               const more = document.createElement('button');
               more.type = 'button'; more.className = 'more';
               more.textContent = expanded.has(group) ? 'Show less' : 'Show ' + (rows[group].length - visible.length) + ' more';
-              more.addEventListener('click', () => { expanded.has(group) ? expanded.delete(group) : expanded.add(group); render(); });
+              more.addEventListener('click', () => {
+                expanded.has(group) ? expanded.delete(group) : expanded.add(group);
+                render();
+                if (expanded.has(group)) void loadSourceTitles();
+              });
               container.append(more);
             }
           }
@@ -317,7 +321,7 @@
 
         async function loadSourceTitles() {
           const wanted = new Map();
-          for (const group of groups) for (const row of rows[group].slice(0, initialCards)) for (const pr of sourcePRs(row)) {
+          for (const group of groups) for (const row of visibleRows(group)) for (const pr of sourcePRs(row)) {
             const key = pr.repository + '#' + pr.number;
             if (!sourceTitles.has(key)) wanted.set(key, pr);
           }
