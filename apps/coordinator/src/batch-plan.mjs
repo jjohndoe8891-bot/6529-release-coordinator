@@ -386,11 +386,23 @@ export function batchMergePlan(
         combined.deploy_units = [
           ...new Set([...combined.deploy_units, ...repo.deploy_units])
         ];
+        // Project ticket-local part IDs onto units before combining tickets.
+        const parts = plan.dependency_request.release_parts;
+        const units = new Map(
+          parts.map((part) => [part.id, part.deploy_units])
+        );
+        const dependencies = [
+          ...combined.deploy_dependencies,
+          ...repo.deploy_dependencies
+        ];
+        for (const part of parts)
+          for (const id of part.depends_on)
+            for (const before of units.get(id) ?? [])
+              for (const after of part.deploy_units ?? [])
+                dependencies.push({ before, after });
         combined.deploy_dependencies = [
           ...new Map(
-            [...combined.deploy_dependencies, ...repo.deploy_dependencies].map(
-              (edge) => [serviceHash(edge), edge]
-            )
+            dependencies.map((edge) => [serviceHash(edge), edge])
           ).values()
         ];
       }
