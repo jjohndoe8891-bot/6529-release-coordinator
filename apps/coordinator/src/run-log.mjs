@@ -92,6 +92,11 @@ export function createRunLog({
     directory,
     `${resume ?? `startup-${invocation}`}.jsonl`
   );
+  // Node has no O_NOFOLLOW on Windows. Refuse a link before opening, and compare
+  // the opened file with its name again afterwards.
+  const named = () => lstatSync(filename, { throwIfNoEntry: false });
+  if (named()?.isSymbolicLink())
+    throw new Error("Run log must be a private, owned regular file.");
   const fd = openSync(
     filename,
     constants.O_RDWR |
@@ -102,8 +107,11 @@ export function createRunLog({
     0o600
   );
   const stat = fstatSync(fd);
+  const entry = named();
   if (
     !stat.isFile() ||
+    !entry?.isFile() ||
+    entry.ino !== stat.ino ||
     stat.nlink !== 1 ||
     (process.getuid && stat.uid !== process.getuid()) ||
     (process.platform !== "win32" && stat.mode & 0o077)
